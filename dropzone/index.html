@@ -1,0 +1,23 @@
+<!doctype html><html><body><script>
+const send = (type, value) => window.parent.postMessage({isStreamlitMessage:true,type,...value}, '*');
+send('streamlit:componentReady',{apiVersion:1}); send('streamlit:setFrameHeight',{height:0});
+try {
+ const doc=window.parent.document;
+ if (window.parent.__callInsightDropCleanup) window.parent.__callInsightDropCleanup();
+ const drag=e=>{if ([...e.dataTransfer.types].includes('Files')) e.preventDefault()};
+ const drop=async e=>{
+   if (!e.dataTransfer.files.length) return;
+   if (e.target.closest && e.target.closest('[data-testid="stFileUploader"]')) return;
+   e.preventDefault(); e.stopPropagation();
+   const files=Array.from(e.dataTransfer.files);
+   const encoded=await Promise.all(files.map(f=>new Promise(resolve=>{
+    if (f.size>25000000) return resolve({name:f.name,error:'파일 크기가 25MB를 초과합니다.'});
+    const reader=new FileReader(); reader.onload=()=>resolve({name:f.name,data:reader.result.split(',')[1]});
+    reader.onerror=()=>resolve({name:f.name,error:'파일을 읽지 못했습니다.'}); reader.readAsDataURL(f);
+   })));
+   send('streamlit:setComponentValue',{value:{id:Date.now().toString()+Math.random(),files:encoded},dataType:'json'});
+ };
+ doc.addEventListener('dragover',drag,true); doc.addEventListener('drop',drop,true);
+ window.parent.__callInsightDropCleanup=()=>{doc.removeEventListener('dragover',drag,true);doc.removeEventListener('drop',drop,true)};
+} catch(e) { console.error('Drop listener unavailable',e); }
+</script></body></html>
